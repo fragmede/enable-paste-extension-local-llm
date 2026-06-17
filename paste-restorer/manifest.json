@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "Paste Restorer",
+  "version": "1.0.0",
+  "description": "Restores normal paste behavior on pages that block paste in editable fields.",
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["content.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}

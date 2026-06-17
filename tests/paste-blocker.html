@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <title>Paste blocker test page</title>
+    <style>
+      body {
+        font-family: system-ui, sans-serif;
+        margin: 2rem;
+      }
+
+      label {
+        display: block;
+        margin: 1rem 0;
+      }
+
+      input,
+      textarea,
+      [contenteditable] {
+        box-sizing: border-box;
+        display: block;
+        font: inherit;
+        margin-top: 0.35rem;
+        min-height: 2.5rem;
+        padding: 0.5rem;
+        width: min(36rem, 100%);
+      }
+
+      [contenteditable] {
+        border: 1px solid #767676;
+      }
+    </style>
+    <script>
+      window.blockedEvents = [];
+      const enabledBlockers = new Set(new URLSearchParams(location.search).getAll("block"));
+
+      function blockerEnabled(name) {
+        return enabledBlockers.size === 0 || enabledBlockers.has(name);
+      }
+
+      function targetIsEditable(target) {
+        const element = target instanceof Element ? target : target && target.parentElement;
+        if (!element) {
+          return false;
+        }
+        const editable = element.closest("input, textarea, [contenteditable]");
+        if (!editable) {
+          return false;
+        }
+        if (editable instanceof HTMLInputElement || editable instanceof HTMLTextAreaElement) {
+          return !editable.disabled && !editable.readOnly;
+        }
+        return editable.isContentEditable;
+      }
+
+      function isPasteShortcut(event) {
+        return (event.metaKey || event.ctrlKey) && !event.altKey && event.key.toLowerCase() === "v";
+      }
+
+      function block(event, reason) {
+        if (!targetIsEditable(event.target)) {
+          return;
+        }
+        window.blockedEvents.push(reason);
+        event.preventDefault();
+        event.stopImmediatePropagation();
+      }
+
+      window.addEventListener("keydown", event => {
+        if (blockerEnabled("keydown") && isPasteShortcut(event)) {
+          block(event, "window-capture-keydown");
+        }
+      }, true);
+
+      window.addEventListener("paste", event => {
+        if (blockerEnabled("paste")) {
+          block(event, "window-capture-paste");
+        }
+      }, true);
+
+      document.addEventListener("paste", event => {
+        if (blockerEnabled("document-paste")) {
+          block(event, "document-capture-paste");
+        }
+      }, true);
+
+      window.addEventListener("beforeinput", event => {
+        if (blockerEnabled("beforeinput") && event.inputType === "insertFromPaste") {
+          block(event, "window-capture-beforeinput");
+        }
+      }, true);
+
+      document.addEventListener("DOMContentLoaded", () => {
+        if (blockerEnabled("inline")) {
+          for (const editable of document.querySelectorAll("input, textarea, [contenteditable]")) {
+            editable.onpaste = event => block(event, "inline-onpaste");
+          }
+        }
+      });
+    </script>
+  </head>
+  <body>
+    <h1>Paste blocker test page</h1>
+    <label>
+      Input
+      <input id="field" autocomplete="off">
+    </label>
+    <label>
+      Textarea
+      <textarea id="textarea"></textarea>
+    </label>
+    <label>
+      Contenteditable
+      <div id="editable" contenteditable="true"></div>
+    </label>
+  </body>
+</html>
